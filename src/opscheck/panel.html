@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpsCheck — panel</title>
+<style>
+:root{--bg:#0f1419;--card:#171e26;--text:#e8edf2;--muted:#9fb0c0;--accent:#f5c518;--border:#26313d;--alta:#ff6b5e;--media:#f5c518}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+main{max-width:960px;margin:0 auto;padding:32px 20px 56px}
+h1{margin:0 0 4px;font-size:1.6rem}.sub{color:var(--muted);margin:0 0 24px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:24px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px}
+.card b{display:block;font-size:1.8rem}.card span{color:var(--muted);font-size:.9rem}
+.card.alta b{color:var(--alta)}
+section{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:18px}
+h2{margin:0 0 14px;font-size:1.05rem}
+label{color:var(--muted);font-size:.9rem;margin-right:6px}
+select,input,button{background:#0f1419;color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font:inherit;font-size:.92rem}
+button{cursor:pointer}button:hover{border-color:var(--accent);color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--border);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+.sev-alta{color:var(--alta);font-weight:700}.sev-media{color:var(--media)}
+.vacio{color:var(--muted)}a{color:var(--accent)}
+.fila{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>OpsCheck</h1>
+  <p class="sub">Control de expediciones e incidencias · datos sintéticos · herramienta local sin autenticación</p>
+
+  <div class="cards">
+    <div class="card"><b id="n-expediciones">–</b><span>Expediciones (último lote)</span></div>
+    <div class="card"><b id="n-errores">–</b><span>Errores de validación</span></div>
+    <div class="card"><b id="n-incidencias">–</b><span>Incidencias operativas</span></div>
+    <div class="card alta"><b id="n-altas">–</b><span>Incidencias altas</span></div>
+  </div>
+
+  <section>
+    <h2>Importar CSV</h2>
+    <form id="form-importar" class="fila">
+      <input type="file" id="fichero" accept=".csv" required>
+      <label for="hoy">Fecha de referencia</label>
+      <input type="date" id="hoy">
+      <button type="submit">Importar</button>
+      <span id="estado-importacion" class="vacio"></span>
+    </form>
+  </section>
+
+  <section>
+    <h2>Problemas</h2>
+    <div class="fila">
+      <label for="f-tipo">Tipo</label>
+      <select id="f-tipo">
+        <option value="">Todos</option>
+        <option value="incidencia">Incidencias</option>
+        <option value="validacion">Validación</option>
+      </select>
+      <label for="f-severidad">Severidad</label>
+      <select id="f-severidad">
+        <option value="">Todas</option>
+        <option value="alta">Alta</option>
+        <option value="media">Media</option>
+        <option value="baja">Baja</option>
+      </select>
+      <a href="/exportaciones/problemas.csv">Exportar CSV</a>
+      <a href="/exportaciones/informe.md">Exportar informe Markdown</a>
+    </div>
+    <table>
+      <thead><tr><th>Expedición</th><th>Tipo</th><th>Severidad</th><th>Código</th><th>Mensaje</th></tr></thead>
+      <tbody id="tabla-problemas"></tbody>
+    </table>
+    <p id="sin-problemas" class="vacio" hidden>Sin problemas con esos filtros (o aún no hay lote importado).</p>
+  </section>
+
+  <section>
+    <h2>Expediciones del lote</h2>
+    <table>
+      <thead><tr><th>ID</th><th>Cliente</th><th>Prevista</th><th>Transportista</th><th>Pedidas / preparadas</th><th>Ventana</th></tr></thead>
+      <tbody id="tabla-expediciones"></tbody>
+    </table>
+  </section>
+</main>
+<script>
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function cargar() {
+  const resumen = await (await fetch("/resumen")).json();
+  document.getElementById("n-expediciones").textContent = resumen.expediciones;
+  document.getElementById("n-errores").textContent = resumen.errores_validacion;
+  document.getElementById("n-incidencias").textContent = resumen.incidencias;
+  document.getElementById("n-altas").textContent = resumen.incidencias_altas;
+
+  const params = new URLSearchParams();
+  const tipo = document.getElementById("f-tipo").value;
+  const severidad = document.getElementById("f-severidad").value;
+  if (tipo) params.set("tipo", tipo);
+  if (severidad) params.set("severidad", severidad);
+  const problemas = await (await fetch("/problemas?" + params)).json();
+  document.getElementById("tabla-problemas").innerHTML = problemas.map(p =>
+    `<tr><td>${esc(p.expedicion_id)}</td><td>${p.es_incidencia ? "Incidencia" : "Validación"}</td>` +
+    `<td class="sev-${esc(p.severidad)}">${esc(p.severidad)}</td><td>${esc(p.codigo)}</td><td>${esc(p.mensaje)}</td></tr>`
+  ).join("");
+  document.getElementById("sin-problemas").hidden = problemas.length > 0;
+
+  const expediciones = await (await fetch("/expediciones")).json();
+  document.getElementById("tabla-expediciones").innerHTML = expediciones.map(e =>
+    `<tr><td>${esc(e.id)}</td><td>${esc(e.cliente)}</td><td>${esc(e.fecha_prevista)}</td>` +
+    `<td>${esc(e.transportista) || "—"}</td><td>${esc(e.unidades_pedidas)} / ${esc(e.unidades_preparadas)}</td>` +
+    `<td>${esc(e.ventana_entrega) || "—"}</td></tr>`
+  ).join("");
+}
+
+document.getElementById("f-tipo").addEventListener("change", cargar);
+document.getElementById("f-severidad").addEventListener("change", cargar);
+document.getElementById("form-importar").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const estado = document.getElementById("estado-importacion");
+  const datos = new FormData();
+  datos.append("fichero", document.getElementById("fichero").files[0]);
+  const hoy = document.getElementById("hoy").value;
+  const respuesta = await fetch("/importaciones" + (hoy ? "?hoy=" + hoy : ""), {method: "POST", body: datos});
+  estado.textContent = respuesta.ok ? "Lote importado." : "Error al importar (" + respuesta.status + ").";
+  if (respuesta.ok) cargar();
+});
+cargar();
+</script>
+</body>
+</html>

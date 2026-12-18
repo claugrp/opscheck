@@ -1,0 +1,8 @@
+id,cliente,fecha_pedido,fecha_prevista,transportista,unidades_pedidas,unidades_preparadas,ventana_entrega
+EXP-001,Cliente Sintético A,2026-12-15,2026-12-19,Transportes Ejemplo,100,100,09:00-13:00
+EXP-002,Cliente Sintético B,2026-12-14,2026-12-17,Transportes Ejemplo,50,35,09:00-13:00
+EXP-003,Cliente Sintético C,2026-12-16,2026-12-20,,80,80,
+EXP-004,Cliente Sintético D,2026-12-16,2026-12-21,Logística Ficticia,40,25,15:00-18:00
+EXP-004,Cliente Sintético D,2026-12-16,2026-12-21,Logística Ficticia,40,40,15:00-18:00
+EXP-005,,2026-12-20,2026-12-19,Transportes Ejemplo,-5,0,09:00-13:00
+EXP-006,Cliente Sintético E,2026-13-40,2026-12-22,Transportes Ejemplo,10,12,09:00-13:00
